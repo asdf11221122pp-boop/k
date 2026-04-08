@@ -1,0 +1,846 @@
+// This is your Prisma schema file,
+// Save this as prisma/schema.prisma and run `npx prisma generate`
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                     String             @id @default(cuid())
+  email                  String             @unique
+  username               String             @unique
+  password               String
+  role                   String             @default("USER")
+  avatar                 String?
+  bio                    String?
+  socialLinks            Json?
+  badges                 Json               @default("[]")
+  walletBalance          Float              @default(0)
+  lastRewardClaim        DateTime?
+  isActive               Boolean            @default(true)
+  isBanned               Boolean            @default(false)
+  emailVerified          DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  profiles               Profile[]
+  items                  Item[]
+  reviews                Review[]
+  downloadRecords        Download[]
+  chatMessages           ChatMessage[]
+  notifications          Notification[]
+  transactions           Transaction[]
+  // relation to VPS orders placed by this user
+  vpsOrders              VPSOrder[]
+  // Friend relations
+  sentFriendRequests     FriendRequest[]    @relation("sentRequests")
+  receivedFriendRequests FriendRequest[]    @relation("receivedRequests")
+  friends                Friend[]           @relation("user1")
+  friendOf               Friend[]           @relation("user2")
+  sentMessages           PrivateMessage[]   @relation("sender")
+  receivedMessages       PrivateMessage[]   @relation("receiver")
+  wishlistItems          Wishlist[]
+  cartItems              CartItem[]
+  followers              Follow[]           @relation("following")
+  following              Follow[]           @relation("follower")
+  // Seller fields
+  isVerified             Boolean            @default(false)
+  sellerLevel            Int                @default(1)
+  totalSales             Int                @default(0)
+  portfolioImages        Json?
+  // Orders
+  buyerOrders            Order[]            @relation("buyer")
+  sellerOrders           Order[]            @relation("seller")
+  // Custom orders
+  customOrderRequests    CustomOrder[]      @relation("customBuyer")
+  customOrderBids        CustomOrderBid[]   @relation("bidSeller")
+  // Seller application
+  sellerApplication      SellerApplication?
+  // Coupons created by this user
+  createdCoupons         Coupon[]
+  couponUsages           CouponUsage[]
+  // Campaign claims
+  claimedCampaigns       Json?              @default("[]")
+  // Password reset support
+  passwordResetToken     String?            @unique
+  passwordResetTokenExpiry DateTime?
+  // Reports
+  reportsFiled           Report[]           @relation("reporter")
+  reportsAgainst         Report[]           @relation("reported")
+  // Withdraw requests
+  withdrawRequests       WithdrawRequest[]
+  // Referrals
+  referralCode           String?            @unique
+  referredById           String?
+  referredBy             User?              @relation("referrer", fields: [referredById], references: [id])
+  referrals              User[]             @relation("referrer")
+  referralEarnings       Float              @default(0)
+  // Team
+  ownedTeams             Team[]             @relation("teamOwner")
+  teamMemberships        TeamMember[]
+  teamInvitesSent        TeamInvite[]       @relation("teamInvitesSent")
+  teamInvitesReceived    TeamInvite[]       @relation("teamInvitesReceived")
+  // Collaborations
+  collaborations         ItemCollaborator[]
+  // Badges
+  userBadges             UserBadge[]
+}
+
+model Profile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  displayName String?
+  avatar      String?
+  bio         String?
+  website     String?
+  github      String?
+  twitter     String?
+  discord     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model Category {
+  id            String        @id @default(cuid())
+  name          String        @unique
+  slug          String        @unique
+  description   String?
+  icon          String?
+  background    String?
+  isActive      Boolean       @default(true)
+  sortOrder     Int           @default(0)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  subcategories Subcategory[]
+  items         Item[]
+}
+
+model Subcategory {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  categoryId  String
+  is_active   Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  category    Category @relation(fields: [categoryId], references: [id])
+  items       Item[]
+}
+
+model Item {
+  id              String             @id @default(cuid())
+  title           String             @unique
+  slug            String             @unique
+  description     String
+  shortDesc       String?
+  authorId        String
+  categoryId      String
+  subcategoryId   String?
+  tags            Json               @default("[]")
+  status          ItemStatus         @default(DRAFT)
+  featured        Boolean            @default(false)
+  downloads       Int                @default(0)
+  likes           Int                @default(0)
+  views           Int                @default(0)
+  price           Float              @default(0)
+  logo            String?
+  accessType      String             @default("FREE")
+  requiredRole    String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  author          User               @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  category        Category           @relation(fields: [categoryId], references: [id])
+  subcategory     Subcategory?       @relation(fields: [subcategoryId], references: [id])
+  versions        ItemVersion[]
+  screenshots     Screenshot[]
+  reviews         Review[]
+  downloadRecords Download[]
+  notifications   Notification[]
+  wishlistItems   Wishlist[]
+  cartItems       CartItem[]
+  orders          Order[]
+  // Boosted/featured promotion
+  isBoosted       Boolean            @default(false)
+  boostExpiresAt  DateTime?
+  reportCount     Int                @default(0)
+  reports         Report[]           @relation("itemReports")
+  downloadTokens  DownloadToken[]
+  collaborators   ItemCollaborator[]
+}
+
+model ItemVersion {
+  id          String     @id @default(cuid())
+  itemId      String
+  version     String
+  changelog   String?
+  fileName    String
+  fileSize    Int
+  filePath    String
+  downloadUrl String
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  item        Item       @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  downloads   Download[]
+
+  @@unique([itemId, version])
+}
+
+model Screenshot {
+  id        String   @id @default(cuid())
+  itemId    String
+  url       String
+  alt       String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  itemId    String
+  userId    String
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, userId])
+}
+
+model Download {
+  id        String       @id @default(cuid())
+  itemId    String
+  userId    String?
+  versionId String?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime     @default(now())
+  item      Item         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  version   ItemVersion? @relation(fields: [versionId], references: [id])
+  user      User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  content   String
+  type      ChatType @default(PUBLIC)
+  roomId    String?
+  toUserId  String? // for direct/private messages
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id         String           @id @default(cuid())
+  userId     String
+  title      String
+  content    String
+  type       NotificationType @default(ITEM_APPROVED)
+  isRead     Boolean          @default(false)
+  itemId     String?
+  vpsOrderId String?
+  createdAt  DateTime         @default(now())
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item       Item?            @relation(fields: [itemId], references: [id], onDelete: Cascade)
+}
+
+model ServerPlan {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  price       Float
+  features    Json?
+  specs       Json?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // orders associated with this plan
+  vpsOrders VPSOrder[]
+}
+
+// VPS purchase orders created by users. Admins will process these and provide server credentials when approving.
+model VPSOrder {
+  id             String   @id @default(cuid())
+  userId         String
+  planId         String
+  amount         Float
+  paymentMethod  String
+  transactionRef String?
+  status         String   @default("PENDING")
+  serverInfo     Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan ServerPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@map("vps_orders")
+}
+
+model Transaction {
+  id           String      @id @default(cuid())
+  userId       String
+  amount       Float
+  method       String
+  type         String
+  reference    String?
+  status       String      @default("PENDING")
+  membershipId String?
+  createdAt    DateTime    @default(now())
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  membership   Membership? @relation(fields: [membershipId], references: [id])
+}
+
+model Membership {
+  id           String        @id @default(cuid())
+  name         String        @unique
+  roleName     String        @unique
+  description  String?
+  price        Float
+  features     Json?
+  color        String        @default("#6366f1")
+  isActive     Boolean       @default(true)
+  sortOrder    Int           @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  transactions Transaction[]
+}
+
+// Friend request model for user connections
+model FriendRequest {
+  id         String   @id @default(cuid())
+  senderId   String
+  receiverId String
+  status     String   @default("PENDING") // PENDING, ACCEPTED, REJECTED
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  sender   User @relation("sentRequests", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("receivedRequests", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, receiverId])
+  @@map("friend_requests")
+}
+
+// Friends model - confirmed friend connections
+model Friend {
+  id        String   @id @default(cuid())
+  user1Id   String
+  user2Id   String
+  createdAt DateTime @default(now())
+
+  user1 User @relation("user1", fields: [user1Id], references: [id], onDelete: Cascade)
+  user2 User @relation("user2", fields: [user2Id], references: [id], onDelete: Cascade)
+
+  @@unique([user1Id, user2Id])
+  @@map("friends")
+}
+
+// Private messages between friends
+model PrivateMessage {
+  id           String   @id @default(cuid())
+  senderId     String
+  receiverId   String
+  content      String
+  isRead       Boolean  @default(false)
+  vpsOrderInfo Json? // Store VPS order info if this is a VPS-related message
+  createdAt    DateTime @default(now())
+
+  sender   User @relation("sender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("receiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@map("private_messages")
+}
+
+model SiteSettings {
+  id               String   @id @default(cuid())
+  siteName         String   @default("GfxStore")
+  siteLogo         String?
+  siteFavicon      String?
+  announcement     String?
+  maintenance      Boolean  @default(false)
+  uploadLimit      Int      @default(100)
+  storagePath      String   @default("./storage")
+  nagadNumber      String?
+  bkashNumber      String?
+  themeConfig      Json?
+  smtpConfig       Json?
+  // Footer links
+  privacyUrl       String?
+  helpCenterUrl    String?
+  documentationUrl String?
+  contactUsUrl     String?
+  statusPageUrl    String?
+  discordUrl       String?
+  githubUrl        String?
+  twitterUrl       String?
+  privacyPolicy    String?
+  termsOfService   String?
+  guidelines       String?
+  dmcaUrl          String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Wishlist {
+  id        String   @id @default(cuid())
+  userId    String
+  itemId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, itemId])
+  @@map("wishlist")
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  userId    String
+  itemId    String
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, itemId])
+  @@map("cart_items")
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+  follower    User     @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@map("follows")
+}
+
+// Order system - product purchases
+model Order {
+  id             String      @id @default(cuid())
+  buyerId        String
+  sellerId       String
+  itemId         String
+  amount         Float
+  status         OrderStatus @default(PENDING)
+  couponId       String?
+  discountAmount Float       @default(0)
+  notes          String?
+  deliveredAt    DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  buyer          User        @relation("buyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  seller         User        @relation("seller", fields: [sellerId], references: [id], onDelete: Cascade)
+  item           Item        @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  coupon         Coupon?     @relation(fields: [couponId], references: [id])
+
+  @@map("orders")
+}
+
+// Custom order requests from buyers
+model CustomOrder {
+  id            String            @id @default(cuid())
+  buyerId       String
+  title         String
+  description   String
+  budget        Float?
+  deadline      String?
+  category      String?
+  status        CustomOrderStatus @default(OPEN)
+  selectedBidId String?           @unique
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  buyer         User              @relation("customBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  bids          CustomOrderBid[]
+
+  @@map("custom_orders")
+}
+
+// Seller bids on custom orders
+model CustomOrderBid {
+  id            String      @id @default(cuid())
+  customOrderId String
+  sellerId      String
+  price         Float
+  deliveryDays  Int
+  message       String
+  createdAt     DateTime    @default(now())
+  customOrder   CustomOrder @relation(fields: [customOrderId], references: [id], onDelete: Cascade)
+  seller        User        @relation("bidSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@unique([customOrderId, sellerId])
+  @@map("custom_order_bids")
+}
+
+// Coupon / discount codes
+model Coupon {
+  id             String        @id @default(cuid())
+  code           String        @unique
+  description    String?
+  discountType   String        @default("PERCENTAGE")
+  discountValue  Float
+  minOrderAmount Float?
+  maxUsage       Int?
+  usageCount     Int           @default(0)
+  expiresAt      DateTime?
+  isActive       Boolean       @default(true)
+  createdById    String
+  createdAt      DateTime      @default(now())
+  createdBy      User          @relation(fields: [createdById], references: [id])
+  usages         CouponUsage[]
+  orders         Order[]
+
+  @@map("coupons")
+}
+
+// Track coupon usage per user
+model CouponUsage {
+  id       String   @id @default(cuid())
+  couponId String
+  userId   String
+  usedAt   DateTime @default(now())
+  coupon   Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([couponId, userId])
+  @@map("coupon_usages")
+}
+
+// Report system
+model Report {
+  id             String       @id @default(cuid())
+  reporterId     String
+  reportedUserId String?
+  itemId         String?
+  reason         String
+  description    String?
+  status         ReportStatus @default(PENDING)
+  adminNote      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  reporter       User         @relation("reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedUser   User?        @relation("reported", fields: [reportedUserId], references: [id], onDelete: SetNull)
+  item           Item?        @relation("itemReports", fields: [itemId], references: [id], onDelete: SetNull)
+
+  @@map("reports")
+}
+
+// Seller application / verification request
+model SellerApplication {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  displayName  String
+  portfolioUrl String?
+  experience   String
+  sampleWorks  Json?
+  socialLinks  Json?
+  status       String   @default("PENDING")
+  adminNote    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("seller_applications")
+}
+
+// Seller withdrawal requests
+model WithdrawRequest {
+  id          String    @id @default(cuid())
+  userId      String
+  amount      Float
+  method      String // bkash, nagad, paypal, bank
+  accountInfo String
+  status      String    @default("PENDING")
+  adminNote   String?
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("withdraw_requests")
+}
+
+// Secure download tokens (time-limited signed URLs)
+model DownloadToken {
+  id        String    @id @default(cuid())
+  itemId    String
+  userId    String?
+  orderId   String?
+  token     String    @unique @default(cuid())
+  expiresAt DateTime
+  usedAt    DateTime?
+  ipAddress String?
+  createdAt DateTime  @default(now())
+  item      Item      @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@map("download_tokens")
+}
+
+enum OrderStatus {
+  PENDING
+  IN_PROGRESS
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum CustomOrderStatus {
+  OPEN
+  IN_PROGRESS
+  DELIVERED
+  CLOSED
+  CANCELLED
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
+
+enum Role {
+  USER
+  CREATOR
+  MODERATOR
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum ItemStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum ChatType {
+  PUBLIC
+  SUPPORT
+  ADMIN_BROADCAST
+  PRIVATE
+}
+
+enum NotificationType {
+  ITEM_APPROVED
+  ITEM_REJECTED
+  ITEM_LIKED
+  NEW_REVIEW
+  ITEM_UPDATED
+  DOWNLOAD_COMPLETE
+  TRANSACTION_APPROVED
+  TRANSACTION_REJECTED
+  DEPOSIT_APPROVED
+  USER_MENTIONED
+  VPS_ORDER_SUBMITTED
+  VPS_ORDER_APPROVED
+  VPS_ORDER_REJECTED
+  VPS_INFO_SENT
+  NEW_MESSAGE
+  FRIEND_REQUEST_RECEIVED
+  ADMIN_ANNOUNCEMENT
+  SYSTEM_ANNOUNCEMENT
+  ORDER_PLACED
+  ORDER_ACCEPTED
+  ORDER_DELIVERED
+  ORDER_CANCELLED
+  CUSTOM_ORDER_BID
+  CUSTOM_ORDER_SELECTED
+  SELLER_VERIFIED
+  COUPON_APPLIED
+  ITEM_REPORTED
+  REFERRAL_BONUS
+}
+
+model Ad {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  imageUrl    String?
+  linkUrl     String?
+  position    String    @default("homepage")
+  isActive    Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  clicks      Int       @default(0)
+  impressions Int       @default(0)
+  startDate   DateTime?
+  endDate     DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("ads")
+}
+
+model FeatureToggle {
+  id          String   @id @default(cuid())
+  featureKey  String   @unique
+  featureName String
+  description String?
+  isEnabled   Boolean  @default(true)
+  category    String   @default("general")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("feature_toggles")
+}
+
+model Campaign {
+  id               String   @id @default(cuid())
+  name             String
+  description      String?
+  discountPercent  Float    @default(0)
+  bannerImage      String?
+  bannerText       String?
+  startDate        DateTime
+  endDate          DateTime
+  isActive         Boolean  @default(true)
+  targetCategories Json?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("campaigns")
+}
+
+model Badge {
+  id          String      @id @default(cuid())
+  name        String      @unique
+  description String?
+  icon        String?
+  color       String      @default("#8B5CF6")
+  criteria    String?
+  isAutomatic Boolean     @default(false)
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  userBadges  UserBadge[]
+  tasks       BadgeTask[]
+
+  @@map("badges")
+}
+
+model BadgeTask {
+  id          String   @id @default(cuid())
+  badgeId     String
+  name        String
+  description String?
+  type        String   @default("PURCHASE") // PURCHASE, REVIEW, REFERRAL, CUSTOM
+  targetValue Int      @default(1)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  badge       Badge    @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@unique([badgeId])
+  @@map("badge_tasks")
+}
+
+model UserBadge {
+  id         String   @id @default(cuid())
+  userId     String
+  badgeId    String
+  claimedAt  DateTime @default(now())
+  isEquipped Boolean  @default(false)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge      Badge    @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeId])
+  @@map("user_badges")
+}
+
+model MysteryReward {
+  id          String   @id @default(cuid())
+  name        String
+  type        String   @default("COINS")
+  value       Float    @default(0)
+  probability Float    @default(0.1)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@map("mystery_rewards")
+}
+
+model MysteryRewardLog {
+  id        String   @id @default(cuid())
+  userId    String
+  rewardId  String
+  value     Float
+  type      String
+  createdAt DateTime @default(now())
+
+  @@map("mystery_reward_logs")
+}
+
+model Team {
+  id          String       @id @default(cuid())
+  name        String
+  description String?
+  avatar      String?
+  ownerId     String
+  owner       User         @relation("teamOwner", fields: [ownerId], references: [id])
+  members     TeamMember[]
+  invites     TeamInvite[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@map("teams")
+}
+
+model TeamMember {
+  id        String   @id @default(cuid())
+  teamId    String
+  userId    String
+  role      String   @default("MEMBER")
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([teamId, userId])
+  @@map("team_members")
+}
+
+model TeamInvite {
+  id        String   @id @default(cuid())
+  teamId    String
+  inviterId String
+  inviteeId String
+  status    String   @default("PENDING")
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  inviter   User     @relation("teamInvitesSent", fields: [inviterId], references: [id], onDelete: Cascade)
+  invitee   User     @relation("teamInvitesReceived", fields: [inviteeId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([teamId, inviteeId])
+  @@map("team_invites")
+}
+
+model ItemCollaborator {
+  id           String   @id @default(cuid())
+  itemId       String
+  userId       String
+  revenueShare Float    @default(50)
+  status       String   @default("PENDING")
+  item         Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  @@unique([itemId, userId])
+  @@map("item_collaborators")
+}

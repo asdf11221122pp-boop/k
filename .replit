@@ -1,0 +1,59 @@
+modules = ["nodejs-20", "postgresql-16"]
+[nix]
+channel = "stable-25_05"
+packages = ["unzip", "zip"]
+
+[agent]
+expertMode = true
+integrations = ["javascript_database:1.0.0"]
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "GfxStore Server"
+
+[[workflows.workflow]]
+name = "GfxStore Server"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run dev"
+waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[ports]]
+localPort = 5000
+externalPort = 80
+
+[[ports]]
+localPort = 37497
+externalPort = 3003
+
+[[ports]]
+localPort = 38997
+externalPort = 3000
+
+[[ports]]
+localPort = 43553
+externalPort = 3002
+
+[[ports]]
+localPort = 44919
+externalPort = 3001
+
+[userenv]
+
+[userenv.shared]
+DATABASE_URL = "postgresql://postgres:UceCEZAwcTVJqdIVuAgjNhmhmprnDrwO@metro.proxy.rlwy.net:59637/railway"
+NEXTAUTH_SECRET = "dev-secret-key-change-in-production"
+NEXTAUTH_URL = "http://localhost:5000"
